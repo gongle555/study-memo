@@ -1,6 +1,6 @@
 import {StudyEngine, validateState} from './lib/study-core.mjs'
 import {mergeStates} from './lib/sync-merge.mjs'
-import {BANK, same, unwrapState} from './lib/github-store.mjs'
+import {BANK, isFormulaImage, same, unwrapState} from './lib/github-store.mjs'
 
 const scope = globalThis.location ? new URL('./', location.href).pathname : '/'
 const prefix = 'study-memo.gh.' + scope + '|'
@@ -8,6 +8,12 @@ export const LOGIN_KEY = prefix + 'login'
 export const CACHE_KEY = prefix + 'state|'
 const assets = prefix + 'assets|'
 export const target = c => encodeURIComponent(JSON.stringify([c.repo.toLowerCase(), c.branch]))
+const assetKey = path => new URL('./_offline/' + path, location.href).href
+
+export function formulaPaths(cards) {
+  return [...new Set(cards.flatMap(c => [c.slice, c.full, ...(c.extra_views ?? []).map(v => v.path)])
+    .filter(isFormulaImage))]
+}
 
 export async function forget() {
   localStorage.removeItem(LOGIN_KEY)
@@ -25,8 +31,38 @@ export class PrivateAssets {
     this.notify = notify
     this.checked = new Set()
   }
+  async cachedFormulas(paths) {
+    if (this.store.signal?.aborted) throw Error('当前会话已结束')
+    if (!globalThis.caches) throw Error('浏览器不支持离线缓存')
+    const cache = await caches.open(this.name)
+    const keys = new Set((await cache.keys()).map(req => req.url))
+    return paths.filter(path => keys.has(assetKey(path))).length
+  }
+  async cacheFormulas(paths, progress, paused) {
+    const stopped = () => this.store.signal?.aborted || paused()
+    if (stopped()) return
+    const cache = await caches.open(this.name)
+    let count = await this.cachedFormulas(paths)
+    progress(count)
+    if (count === paths.length || stopped()) return
+    if (!navigator.onLine) throw Error('设备离线')
+    await this.store.guard()
+    for (const path of paths) {
+      if (stopped()) return
+      const key = assetKey(path)
+      // A bulk download must not revalidate existing PNGs, even on a new visit.
+      if (await cache.match(key)) continue
+      if (stopped()) return
+      if (!navigator.onLine) throw Error('设备离线')
+      await this.load(path, cache, key)
+      if (this.store.signal?.aborted) return
+      if (!await cache.match(key)) throw Error('未能保存原图，请检查本机存储空间')
+      this.checked.add(path)
+      progress(++count)
+    }
+  }
   async read(path) {
-    const key = new URL('./_offline/' + path, location.href)
+    const key = assetKey(path)
     let cache, hit
     try {
       if (!this.store.signal?.aborted) cache = await caches.open(this.name)

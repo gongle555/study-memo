@@ -59,6 +59,8 @@ svg:not(.landscape) { height: 21px; width: 21px; fill: none; stroke: currentColo
 #notice:empty, #imageStatus:empty { display: none }
 #account { overflow-wrap: anywhere }
 #prefs { overflow: auto; max-height: 90dvh }
+#prefs #cacheImages { width: 100%; color: var(--accent); background: var(--soft) }
+#cacheStatus { font-variant-numeric: tabular-nums }
 #login label { font-weight: 600 }
 #login button { margin-top: 6px }
 #login small, #notice { text-align: center; font-size: 13px }
@@ -96,7 +98,15 @@ progress::-moz-progress-bar { background: var(--accent); border-radius: 8px }
 #filters button:not([aria-pressed=true]) { background: transparent; color: var(--muted) }
 #filters button small { font-size: 12px; color: inherit; font-variant-numeric: tabular-nums }
 #filters svg { width: 17px; height: 17px }
-.focus { flex-basis: 100% }
+#studyActions { position: sticky; top: env(safe-area-inset-top, 0); z-index: 1; display: flex;
+  align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 0; margin: -10px 0 6px; background: var(--bg) }
+#studyActions button { font-size: 14px; min-height: 44px; padding: 0 11px }
+#studyActions button:not(.primary,[aria-pressed=true]) { background: transparent; color: var(--muted) }
+#studyActions .primary { margin-left: auto; padding: 0 18px }
+#studyActions [data-act=extra]:only-child { width: 100% }
+#studyActions small { margin-left: auto }
+#studyActions svg { height: 17px; width: 17px }
+#batchNotice { text-align: center; font-size: 14px; color: var(--accent); margin: 0 0 12px }
 #query { display: block; width: 100%; margin: 14px auto 0; min-height: 48px }
 #list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start }
 article { --tone: var(--accent); --tint: var(--soft); background: var(--card); padding: 16px;
@@ -109,6 +119,7 @@ article { --tone: var(--accent); --tint: var(--soft); background: var(--card); p
 .card em { flex: none; padding: 3px 7px; color: var(--tone); background: var(--tint); border-radius: 7px;
   font-style: normal; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums }
 .marks button { color: var(--muted) }
+.marks .learned { width: 44px; color: var(--muted); font-size: 13px; text-align: center }
 .marks button[aria-pressed=true] { color: var(--gold); background: transparent }
 .marks button[aria-pressed=true] svg { fill: currentColor }
 .marks button[data-act=done] svg { width: 25px; height: 25px; color: var(--near) }
@@ -168,7 +179,6 @@ dialog button:not(.primary) { background: var(--card) }
   .hero h1 { font-size: 32px }
   #filters { margin: 18px 0 }
   #filters button { font-size: 15px; padding: 0 16px }
-  .focus { flex-basis: auto }
   nav { width: min(660px, 94%); left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom));
     padding: 7px 12px; box-shadow: 0 8px 36px #142d2426; border: 1px solid var(--line); border-radius: 22px }
   nav button { flex-direction: row; font-size: 15px; gap: 9px; height: 46px }
@@ -183,7 +193,9 @@ dialog button:not(.primary) { background: var(--card) }
   .hero .landscape { right: -24px }
 }
 @media (max-width: 354px) {
-  #sync svg, #filters button small { display: none }
+  #filters button small { display: none }
+  #studyActions button { padding: 0 7px; gap: 3px; font-size: 13px }
+  #studyActions small { font-size: 11px }
   header { font-size: 14px }
   #sub { gap: 5px; font-size: 12px }
   #sub button { font-size: 13px }

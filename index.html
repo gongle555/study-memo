@@ -90,6 +90,8 @@
     </section>
     <input type="search" id="query" autocomplete="off" placeholder="搜索词语、题干、答案或公式" aria-label="全库搜索" hidden>
     <div id="filters"></div>
+    <div id="studyActions" hidden></div>
+    <p id="batchNotice" role="status" hidden></p>
     <section id="list"></section>
     <button id="more" data-act="more" class="wide" hidden></button>
   </main>
@@ -106,11 +108,14 @@
     <label>主题<select name="theme"><option value="paper">暖纸便签</option><option value="dark">深色护眼</option></select></label>
     <h3>每次学习数量</h3>
     <div id="quotas"></div>
-    <small>每项 1～40 张，下次派题时生效。</small>
+    <small>每项 1～40 张。新配额会立即更新今天的待学数量（已掌握卡片与历史日期保留）</small>
     <button class="primary wide">保存设置</button>
   </form>
   <h3>GitHub 私有同步</h3>
   <small id="account"></small>
+  <h3>离线学习</h3>
+  <button id="cacheImages" data-act="cacheImages">缓存全部公式原图（离线可用）</button>
+  <small id="cacheStatus" role="status"></small>
   <h3>学习存档</h3>
   <div class="row"><button data-act="export">导出备份</button><button data-act="import">导入合并</button>
     <input id="file" type="file" accept=".json,application/json" hidden></div>
