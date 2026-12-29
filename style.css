@@ -1,0 +1,190 @@
+:root {
+  color-scheme: light;
+  --bg: #f7f5ee; --card: #fffefa; --ink: #243f3a; --muted: #5b7169; --line: #dfe5da;
+  --accent: #256a58; --soft: #e0efe6; --faint: #f0f3ed; --gold: #b57b26; --red: #ad4739;
+  --hero: #e2efe5; --sky: #f6edd7; --far: #c8dcca; --mid: #9cbfae; --near: #619a86;
+  --sun: #efb767; --track: #c7ddcc; --blue: #456590; --bluebg: #e6edf7;
+  --amber: #92612c; --amberbg: #f7ebd2; --edge: clamp(12px, 4vw, 32px);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --bg: #192523; --card: #233330; --ink: #e7efe5; --muted: #aec2b9; --line: #354843;
+  --accent: #91d6b4; --soft: #2d5144; --faint: #2a3e39; --gold: #eeb866; --red: #ffac98;
+  --hero: #243f3a; --sky: #344453; --far: #415d60; --mid: #376257; --near: #29705c;
+  --sun: #ffe2a7; --track: #3c5c52; --blue: #afc9eb; --bluebg: #324758;
+  --amber: #f3c586; --amberbg: #4f422e;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent }
+[hidden], .symbols { display: none !important }
+body { margin: 0; background: var(--bg); color: var(--ink); line-height: 1.55; -webkit-text-size-adjust: 100% }
+body:has(dialog[open]) { overflow: hidden }
+h1,h2,h3,p { margin: 0 }
+h1 { font-size: 26px; font-weight: 750; letter-spacing: .02em }
+h2 { font-size: 21px }
+h3 { font-size: 17px; line-height: 1.55 }
+small { font-size: 13px; color: var(--muted) }
+button, input, select { font: inherit; color: inherit; border: 0; min-height: 44px; border-radius: 12px }
+input, select { min-width: 0; background: var(--card); border: 1px solid var(--line); padding: 10px 12px }
+button { display: inline-flex; gap: 6px; justify-content: center; align-items: center; padding: 0 12px;
+  font-size: 14px; font-weight: 550; background: var(--faint); cursor: pointer; touch-action: manipulation }
+button:active:not(:disabled) { transform: scale(.97); background: var(--line) }
+button:disabled { opacity: .65; cursor: default }
+button[aria-pressed=true] { background: var(--soft); color: var(--accent); font-weight: 650 }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px }
+.primary { color: var(--bg); background: var(--accent); font-size: 16px; min-height: 48px }
+.wide { width: 100%; margin: 16px auto 0 }
+.danger, #notice { color: var(--red) }
+svg:not(.landscape) { height: 21px; width: 21px; fill: none; stroke: currentColor; stroke-linecap: round;
+  stroke-linejoin: round; stroke-width: 1.8; flex-shrink: 0; pointer-events: none }
+.row, header, nav, #calendar, #sub, #meter, .tabs, #filters, .marks, #views, .zoom {
+  display: flex; align-items: center;
+}
+.row { justify-content: space-between; gap: 8px }
+#lock { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center;
+  padding: max(20px, env(safe-area-inset-top)) var(--edge) max(20px, env(safe-area-inset-bottom)) }
+.unlock { max-width: 424px; width: 100%; overflow: hidden; background: var(--card); border: 1px solid var(--line);
+  border-radius: 24px; box-shadow: 0 12px 52px #193c2e0c }
+.cover, .hero { position: relative; overflow: hidden; background: linear-gradient(110deg, var(--hero) 48%, var(--sky)) }
+.cover { padding: 32px 24px }
+.cover :not(svg,svg *) { position: relative }
+.cover h1 { margin-top: 12px }
+.landscape { position: absolute; right: 0; bottom: 0; height: 100%; max-width: 76%; pointer-events: none;
+  -webkit-mask-image: linear-gradient(to right, transparent, black 55%); mask-image: linear-gradient(to right, transparent, black 55%) }
+.moon { display: none }
+[data-theme=dark] .moon { display: initial }
+#login { padding: 22px 24px; display: grid; gap: 8px; grid-template-columns: minmax(0,1fr) }
+#login input { margin-bottom: 4px }
+#login label { font-size: 14px }
+#notice:empty, #imageStatus:empty { display: none }
+#account { overflow-wrap: anywhere }
+#prefs { overflow: auto; max-height: 90dvh }
+#login label { font-weight: 600 }
+#login button { margin-top: 6px }
+#login small, #notice { text-align: center; font-size: 13px }
+#app { max-width: 1100px; margin: auto;
+  padding: env(safe-area-inset-top) max(var(--edge), env(safe-area-inset-right))
+    calc(105px + env(safe-area-inset-bottom)) max(var(--edge), env(safe-area-inset-left)) }
+header { height: 64px; gap: 8px; font-size: 17px }
+header button, #calendar button, .marks button, dialog button[aria-label] {
+  background: transparent; padding: 0; min-width: 44px }
+#settings { margin-right: -9px }
+#sync { font-size: 12px; font-weight: 550; color: var(--accent); margin-left: auto; gap: 5px }
+#sync.pending { color: var(--amber) }
+aside { padding: 12px; color: var(--muted); font-size: 14px; text-align: center; grid-column: 1/-1 }
+#warning { color: var(--red); background: var(--card); margin: 0 auto 12px; border-radius: 12px }
+.hero { border-radius: 20px }
+.hero-content { position: relative; padding: 18px 20px 20px }
+#calendar { margin: -13px auto 0 -14px; font-size: 14px; color: var(--accent); font-weight: 600 }
+#calendar label { position: relative; min-height: 44px; display: grid; place-items: center }
+#calendar input { position: absolute; inset: 0; opacity: 0; width: 100%; cursor: pointer }
+#calendar input::-webkit-calendar-picker-indicator { position: absolute; inset: 0; width: 100%; height: 100% }
+#today { color: var(--ink); font-size: 13px; background: var(--hero); border-radius: 16px }
+#sub { gap: 12px; min-height: 36px; font-size: 14px; color: var(--accent); font-weight: 600; flex-wrap: wrap }
+#sub button { font-size: 14px; padding: 0; background: transparent }
+#sub span { display: flex; gap: 4px; align-items: center; font-size: 13px; color: var(--ink); white-space: nowrap }
+#sub svg { width: 16px; height: 16px }
+#meter { gap: 10px; margin-top: 7px; font-size: 13px; font-weight: 600; color: var(--ink) }
+progress { width: min(44%, 260px); height: 7px; border: 0; border-radius: 8px; overflow: hidden;
+  appearance: none; background: var(--track); accent-color: var(--accent) }
+progress::-webkit-progress-bar { background: var(--track) }
+progress::-webkit-progress-value { background: var(--accent); border-radius: 8px }
+progress::-moz-progress-bar { background: var(--accent); border-radius: 8px }
+#filters { flex-wrap: wrap; gap: 7px; margin: 14px 0 }
+.tabs { gap: 3px; flex: 1; flex-wrap: wrap }
+#filters button { padding: 0 10px; font-size: 13px; gap: 4px }
+#filters button:not([aria-pressed=true]) { background: transparent; color: var(--muted) }
+#filters button small { font-size: 12px; color: inherit; font-variant-numeric: tabular-nums }
+#filters svg { width: 17px; height: 17px }
+.focus { flex-basis: 100% }
+#query { display: block; width: 100%; margin: 14px auto 0; min-height: 48px }
+#list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: start }
+article { --tone: var(--accent); --tint: var(--soft); background: var(--card); padding: 16px;
+  border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 2px 5px #19252304; overflow-wrap: anywhere }
+.questions { --tone: var(--blue); --tint: var(--bluebg) }
+.formulas { --tone: var(--amber); --tint: var(--amberbg) }
+.card { cursor: pointer; padding-top: 7px; touch-action: manipulation }
+.card .row { margin-right: -10px }
+.card small { display: flex; align-items: center; gap: 8px; font-size: 12px }
+.card em { flex: none; padding: 3px 7px; color: var(--tone); background: var(--tint); border-radius: 7px;
+  font-style: normal; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums }
+.marks button { color: var(--muted) }
+.marks button[aria-pressed=true] { color: var(--gold); background: transparent }
+.marks button[aria-pressed=true] svg { fill: currentColor }
+.marks button[data-act=done] svg { width: 25px; height: 25px; color: var(--near) }
+.marks button[data-act=done][aria-pressed=true] svg { color: var(--card); fill: var(--accent) }
+.card h3 { margin: 4px 0; font-size: 17px; font-weight: 650 }
+.words h3 { font-size: 21px; letter-spacing: .06em }
+.prompt { margin-top: 5px; font-size: 15px; color: var(--muted); white-space: pre-line }
+.card button[data-act=reveal] { width: 100%; font-size: 14px; margin-top: 13px; border-radius: 10px;
+  background: var(--faint); color: var(--muted); font-weight: 500 }
+.card button[data-act=reveal] svg { width: 18px }
+.answers { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line); display: grid; gap: 8px }
+.answers p { display: flex; gap: 10px; line-height: 1.75; font-size: 16px; white-space: pre-line }
+.answers b { color: var(--tone); font-size: 13px; flex: none; margin-top: 3px }
+.answers button { color: var(--accent) }
+.formulas .answers p:first-child { color: var(--red); font-weight: 600 }
+.empty { margin: 24px auto; font-size: 15px }
+.empty p { margin: 12px auto 20px }
+.empty svg { color: var(--near); width: 46px; height: 46px }
+.stat { padding: 22px }
+.stat span { color: var(--tone); font-weight: 600 }
+.stat progress { width: 100%; margin: 24px 0 15px }
+.stat strong { font-variant-numeric: tabular-nums }
+#more, .empty button { background: var(--soft); color: var(--accent) }
+nav { position: fixed; bottom: 0; left: 0; width: 100%; background: var(--card); z-index: 2;
+  border-top: 1px solid var(--line); padding: 7px max(8px, env(safe-area-inset-right))
+    calc(7px + env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); justify-content: space-around }
+nav button { flex: 1; max-width: 120px; height: 54px; font-size: 12px; gap: 3px; color: var(--muted);
+  background: transparent; flex-direction: column }
+nav button[aria-pressed=true] { color: var(--accent); background: var(--soft) }
+dialog { background: var(--bg); color: var(--ink); border: 0; padding: 20px; border-radius: 20px;
+  width: min(94vw, 440px); max-height: 90vh; max-height: 90dvh; overscroll-behavior: contain }
+dialog::backdrop { background: #10241fb0 }
+dialog h3 { margin: 22px auto 10px }
+dialog button:not(.primary) { background: var(--card) }
+#prefs label { display: flex; gap: 10px; justify-content: space-between; align-items: center; margin: 10px 0 }
+#prefs small { display: block; margin-top: 10px }
+#prefs .row button:not([aria-label]) { flex: 1; color: var(--accent) }
+#quotas { display: flex; justify-content: space-between; gap: 12px }
+#quotas label { font-size: 14px; flex-direction: column; min-width: 0; margin: 0 }
+#quotas input { width: 100%; text-align: center }
+#viewer[open] { margin: 0; display: grid; grid-template-rows: auto auto minmax(0,1fr) auto; gap: 8px;
+  width: 100%; max-width: none; height: 100vh; max-height: none; height: 100dvh; border-radius: 0;
+  padding: max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
+    max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) }
+#paper { overflow: auto; background: var(--faint); overscroll-behavior: contain }
+#image { display: block; margin: auto }
+#views, .zoom { justify-content: center; gap: 6px; flex-wrap: wrap }
+#views button { padding: 0 9px; font-size: 13px }
+#views [aria-pressed=true] { background: var(--soft) }
+.zoom button { min-width: 82px }
+@media (min-width: 720px) {
+  #list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
+  header { height: 78px; font-size: 20px }
+  #sync { font-size: 14px }
+  .hero-content { padding: 24px 30px 28px }
+  .landscape { height: 125%; max-width: 60% }
+  .hero h1 { font-size: 32px }
+  #filters { margin: 18px 0 }
+  #filters button { font-size: 15px; padding: 0 16px }
+  .focus { flex-basis: auto }
+  nav { width: min(660px, 94%); left: 50%; transform: translateX(-50%); bottom: max(14px, env(safe-area-inset-bottom));
+    padding: 7px 12px; box-shadow: 0 8px 36px #142d2426; border: 1px solid var(--line); border-radius: 22px }
+  nav button { flex-direction: row; font-size: 15px; gap: 9px; height: 46px }
+  #app { padding-bottom: calc(110px + env(safe-area-inset-bottom)) }
+}
+@media (max-width: 410px) {
+  #filters button { padding: 0 7px; gap: 3px }
+  .tabs { gap: 1px }
+  header { gap: 5px; font-size: 16px }
+  .hero-content { padding: 16px }
+  #meter progress { width: 37% }
+  .hero .landscape { right: -24px }
+}
+@media (max-width: 354px) {
+  #sync svg, #filters button small { display: none }
+  header { font-size: 14px }
+  #sub { gap: 5px; font-size: 12px }
+  #sub button { font-size: 13px }
+}

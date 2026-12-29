@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "每日学习便签",
+  "short_name": "学习便签",
+  "description": "每天两组学习卡，周末温习与星标专刷。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f7f5ee",
+  "theme_color": "#256a58",
+  "icons": [
+    {"src": "./icon-192.png", "type": "image/png", "sizes": "192x192"},
+    {"src": "./icon-512.png", "type": "image/png", "sizes": "512x512"}
+  ]
+}

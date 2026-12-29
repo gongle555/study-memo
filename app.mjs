@@ -1,0 +1,459 @@
+import {MODULES, PAIRS, pairIndex, shiftDay, today, weekday} from './lib/study-core.mjs'
+import {Replica, PrivateAssets, CACHE_KEY, LOGIN_KEY, target, forget} from './client.mjs'
+import {API_BASE, BANK, GitHubStore, checkConfig, unwrapState} from './lib/github-store.mjs'
+
+const $ = selector => document.querySelector(selector)
+const text = (id, value) => { $(id).textContent = value }
+const esc = value => String(value).replaceAll('&', '&amp;').replaceAll('<', '&lt;')
+  .replaceAll('>', '&gt;').replaceAll('"', '&quot;')
+const icon = name => '<svg aria-hidden="true"><use href="#' + name + '"/></svg>'
+const names = {words: '1000词', questions: '常识', formulas: '资料公式'}
+const pairTitle = pair => pair.map(k => names[k]).join(' + ')
+const btn = (act, title, attrs = '') => '<button data-act="' + act + '" ' + attrs + '>' + title + '</button>'
+const page = 32
+let replica, engine, view, tab = 'study', day = today(), lastToday = day
+let module = '', limit = page, focus = false, busy = false, debounce, queryTimer, saving = true
+let images = [], zoom = 1, active = false, connected = false
+let assets, session, imageURL, imageSerial = 0, cacheNotice = ''
+const localDemo = ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)
+const revealed = new Set()
+
+function status(value, pending = false) {
+  text('#status', value)
+  $('#sync').classList.toggle('pending', pending)
+}
+function warn(value = '') {
+  text('#warning', value)
+  $('#warning').hidden = !value
+}
+function lock(message) {
+  active = connected = false
+  session?.abort()
+  clearTimeout(debounce)
+  clearTimeout(queryTimer)
+  clearImage()
+  for (const dialog of document.querySelectorAll('dialog[open]')) dialog.close()
+  $('#app').hidden = true
+  $('#lock').hidden = false
+  $('#list').replaceChildren()
+  $('#pass').value = ''
+  $('#forget').hidden = !localStorage.getItem(LOGIN_KEY)
+  text('#notice', message)
+}
+async function login(input, manual = false) {
+  const button = $('#login .primary')
+  button.disabled = true
+  text('#notice', '正在解锁…')
+  session?.abort()
+  const current = session = new AbortController()
+  try {
+    const config = checkConfig(input)
+    const saved = JSON.parse(localStorage.getItem(LOGIN_KEY))
+    if (saved && target(saved) !== target(config)) throw Error('切换仓库前请先同步或导出，再退出登录。')
+    const store = new GitHubStore(config, {apiBase: localDemo ? location.origin : API_BASE, signal: current.signal})
+    if (manual) {
+      await store.guard()
+      if (current.signal.aborted) return
+      localStorage.setItem(LOGIN_KEY, JSON.stringify(config))
+    }
+    $('#repo').value = config.repo
+    $('#branch').value = config.branch
+    $('#pass').value = ''
+    text('#notice', '正在读取私有题库…')
+    assets = new PrivateAssets(store, config, message => {
+      if (!current.signal.aborted) warn(cacheNotice = message)
+    })
+    const bank = await assets.read(BANK)
+    if (current.signal.aborted) return
+    try { replica = new Replica(bank, localStorage, store, CACHE_KEY + target(config)) }
+    catch { throw Error('本机存档无法校验。已保留原内容，请先备份浏览器存储。') }
+    engine = replica.engine
+    text('#account', config.repo + ' · ' + config.branch + ' · Token 仅保存在本机')
+    active = true
+    text('#notice', '正在取回学习进度…')
+    if (!replica.base) await sync(true)
+    if (!active || current.signal.aborted) return
+    $('#lock').hidden = true
+    $('#app').hidden = false
+    render()
+    if (!connected && replica.base) sync()
+  } catch (error) {
+    if (!current.signal.aborted) lock(error.message)
+  } finally { button.disabled = false }
+}
+function queue() {
+  clearTimeout(debounce)
+  status(navigator.onLine ? '待同步' : '离线暂存', true)
+  debounce = setTimeout(() => sync(), 1100)
+}
+function record() {
+  try { replica.save(); saving = true }
+  catch { saving = false; warn('本机空间不足，请立即导出备份并保持页面打开。') }
+  queue()
+}
+async function sync(initial = false) {
+  if (!active || busy) return
+  clearTimeout(debounce)
+  busy = true
+  status('同步中…')
+  try {
+    if (!navigator.onLine) throw Error('设备离线')
+    const current = replica
+    const changed = await current.exchange()
+    if (!active || current !== replica) return
+    connected = true
+    saving = true
+    warn(cacheNotice)
+    status('已同步 · r' + replica.rev)
+    if (!initial && (changed || view?.mode === 'empty')) render()
+    if (replica.dirty) queue()
+  } catch (e) {
+    connected = false
+    if (!active) return
+    if (e.status === 401) return lock('Token 无效或已过期，请更新后解锁。本机学习记录已保留。')
+    if (e.message.includes('公开仓库')) return lock(e.message)
+    if (e.name === 'QuotaExceededError') saving = false
+    status(saving ? '本机暂存' : '保存失败', true)
+    warn(!saving ? '本机存储空间不足，请立即导出备份。' :
+      (e.name === 'TypeError' ? '暂时无法同步' : e.message) + '。' +
+      (replica.base ? '改动已暂存，联网后重试。' : '首次派题前请先连接云端。'))
+  } finally { busy = false }
+}
+
+function reset() {
+  module = ''
+  limit = page
+  focus = false
+  revealed.clear()
+}
+function navigate(next, date = day) {
+  tab = next
+  day = date
+  reset()
+  render()
+  window.scrollTo(0, 0)
+  if (tab === 'search') $('#query').focus()
+}
+function dateCheck() {
+  const now = today()
+  if (now === lastToday) return
+  if (day === lastToday) day = now
+  lastToday = now
+  reset()
+  if (active) render()
+}
+function currentView() {
+  if (tab === 'stars') return engine.search('', {starred: true, day})
+  if (tab === 'search') return $('#query').value.trim() ? engine.search($('#query').value, {day}) :
+    engine.view(day, 'search', {})
+  if (tab === 'sample') return engine.getSample(day)
+  const schedule = day === today() && (connected || !!replica.base)
+  const before = engine.state
+  const result = engine.getDayView(day, {schedule, focus})
+  if (engine.state !== before) record()
+  return result
+}
+function hero() {
+  const current = day === today(), type = view.mode
+  $('#calendar').hidden = tab !== 'study'
+  $('#today').hidden = current
+  $('#picker').value = day
+  text('#day', (day.slice(0, 4) !== today().slice(0, 4) ? day.slice(0, 4) + '年' : '') +
+    Number(day.slice(5, 7)) + '月' + Number(day.slice(-2)) + '日  周' + '一二三四五六日'[weekday(day)])
+  text('#title', {study: current ? '今日学习' : '学习记录', empty: '学习日历', review: '本周复习',
+    search: '全库搜索', stars: '星标专刷', stats: '本轮进度', sample: '工作日样板'}[type])
+  const hint = {empty: '仅查看日期 · 不派新题', stars: '集中复习标记过的卡片',
+    search: '词语、常识与公式', stats: '已收藏 ' + view.stars + ' 张星标卡',
+    sample: '只读预览 · 不计入进度', review: view.start?.slice(5) + ' 至 ' + view.end?.slice(5) + ' · 周末不派题'}
+  const pair = type === 'study' && pairTitle(view.modules)
+  $('#sub').innerHTML = type === 'study' ? (current ? btn('pair', icon('refresh') + pair, 'title="换组合" aria-label="换组合"') : pair)
+    + '<span>' + icon('clock') + '约 ' + view.minutes + ' 分钟</span>' : hint[type]
+  $('#bar').max = Math.max(1, view.count)
+  $('#bar').value = view.done
+  text('#count', view.done + ' / ' + view.count + ' 已掌握')
+  $('#meter').hidden = ['empty', 'sample'].includes(type) || (type === 'search' && !view.count)
+}
+function stats() {
+  const s = engine.getProgressSummary()
+  view = {...s, mode: 'stats', count: s.total}
+  hero()
+  $('#filters').innerHTML = ''
+  $('#more').hidden = true
+  $('#list').innerHTML = MODULES.map(k => {
+    const group = s.groups[k]
+    const full = group.done === group.total
+    return '<article class="stat ' + k + '"><div class="row"><h2>' + names[k] +
+      '</h2><span>第 ' + group.round + ' 轮</span></div><progress max="' + group.total +
+      '" value="' + group.done + '"></progress><div class="row"><strong>' + group.done + ' / ' +
+      group.total + '</strong>' + (full ? btn('round', '开启下一轮', 'data-k="' + k + '"') :
+      '<small>下一张 · ' + (group.cursor + 1) + '</small>') + '</div></article>'
+  }).join('') + '<aside>完成一个模块后可开启下一轮。旧批次归档，星标会保留。</aside>'
+}
+function filters() {
+  if (module && !view.modules.includes(module)) module = ''
+  const tabs = ['', ...view.modules].map(k => btn('filter',
+    (names[k] || '全部') + ' <small>' + (k ? view.groups[k].length : view.count) + '</small>',
+    'data-k="' + k + '" aria-pressed="' + (k === module) + '"')).join('')
+  const mask = engine.state.prefs.mask
+  $('#filters').innerHTML = (view.modules.length ?
+    '<div class="tabs">' + tabs + '</div>' + btn('mask', icon(mask ? 'mask' : 'eye') +
+      (mask ? '默写中' : '默写'), 'aria-pressed="' + mask + '"') : '') +
+    (view.mode === 'review' ? '<div class="focus">' +
+      btn('focus', icon('star') + '仅看未掌握或星标', 'aria-pressed="' + focus + '"') + '</div>' : '')
+}
+function card(c, number) {
+  const word = c.kind === 'words', formula = c.kind === 'formulas', sample = tab === 'sample'
+  const label = word ? c.group.replace(/[【】]/g, '') + ' · ' + c.topic :
+    formula ? '资料公式 · ' + c.module : '常识 · 第 ' + c.number + ' 题'
+  const prompt = word ? c.emphasis : formula ? c.prompt : ''
+  const hidden = engine.state.prefs.mask && !revealed.has(c.id)
+  const lines = word ? [['辨析', c.nuance], ['释意', c.meaning]] :
+    formula ? [['公式', c.answer], ['提示', c.note]] : [['原书答案', c.answer]]
+  const answers = lines.filter(([, v]) => v && v !== '/').map(([tag, v]) =>
+    '<p><b>' + tag + '</b><span>' + esc(v) + '</span></p>').join('')
+  const title = esc(word ? c.word : formula ? c.point : c.question)
+  const attr = ' data-id="' + esc(c.id) + '"'
+  const mark = (isStar, on, disabled, caption) => btn(isStar ? 'star' : 'done',
+    icon(isStar ? 'star' : on ? 'tick' : 'ring'), attr + ' aria-label="' + caption + '" aria-pressed="' + on +
+    '" data-round="' + c.round + '"' + (disabled ? ' disabled' : ''))
+  return '<article class="card ' + c.kind + (c.done ? ' mastered' : '') + '"' + attr + '>' +
+    '<div class="row"><small><em>' + String(number).padStart(2, '0') + '</em>' + esc(label) +
+    ' · P' + esc(c.page) + (c.archived ? ' · 已归档' : '') + '</small><div class="marks">' +
+    mark(true, c.star, sample, c.star ? '取消星标' : '添加星标') +
+    mark(false, c.done, sample || c.archived, c.archived ? '已归档' : c.done ? '取消掌握' : '已掌握') +
+    '</div></div><h3>' + title + '</h3>' + (prompt && prompt !== '/' ? '<p class="prompt">' + esc(prompt) + '</p>' : '') +
+    (hidden ? btn('reveal', icon('eye') + '点击揭晓' + (word ? '释意与辨析' : '答案'), attr) :
+      '<div class="answers">' + answers + (formula ? btn('image', icon('book') + '查看原表切片' +
+      (c.extra_views ? ' / 手写图谱 · P6' : ''), attr) : '') + '</div>') + '</article>'
+}
+function empty() {
+  const search = $('#query').value.trim()
+  const messages = {
+    search: search ? '没有找到匹配项，试试更短的关键词。' : '输入关键词开始查找，可搜索答案。',
+    stars: '点亮卡片上的星星，就能在这里集中复习。',
+    review: focus ? '没有待复习的卡片。' : '本周还没有派发过卡片。',
+    study: '本轮已经完成，前往进度开启下一轮。',
+    empty: day > today() ? '预计学习 ' + pairTitle(view.suggested || []) + '，当天打开才会派题。' : '这天没有学习记录。'
+  }
+  return '<aside class="empty">' + icon('book') + '<p>' + messages[view.mode] + '</p>' +
+    (['empty', 'review'].includes(view.mode) ? btn('sample', '预览工作日样板') : '') +
+    (view.mode === 'study' ? btn('stats', '查看进度') : '') + '</aside>'
+}
+function render() {
+  const theme = engine.state.prefs.theme
+  document.documentElement.dataset.theme = theme
+  $('meta[name="theme-color"]').content = theme === 'dark' ? '#192523' : '#f7f5ee'
+  for (const b of document.querySelectorAll('nav button')) {
+    b.setAttribute('aria-pressed', b.dataset.tab === tab || tab === 'sample' && b.dataset.tab === 'study')
+  }
+  $('#query').hidden = tab !== 'search'
+  if (tab === 'stats') return stats()
+  view = currentView()
+  hero()
+  filters()
+  const list = (module ? [module] : view.modules).flatMap(k => view.groups[k])
+  $('#list').innerHTML = list.length ? list.slice(0, limit).map((c, i) => card(c, i+1)).join('') : empty()
+  $('#more').hidden = list.length <= limit
+  text('#more', '再显示 ' + Math.min(page, list.length - limit) + ' 张 · 剩余 ' + (list.length - limit) + ' 张')
+}
+function clearImage() {
+  imageSerial++
+  $('#image').removeAttribute('src')
+  $('#image').hidden = true
+  if (imageURL) URL.revokeObjectURL(imageURL)
+  imageURL = null
+}
+async function showImage(index) {
+  clearImage()
+  const serial = imageSerial
+  const [title, path] = images[index]
+  zoom = 1
+  $('#image').style.width = '100%'
+  $('#image').alt = title + ' · 如未显示，请联网加载原图'
+  text('#imageStatus', '正在读取原图…')
+  $('#paper').scrollTo(0, 0)
+  $('#views').innerHTML = images.map(([label], i) => btn('view', esc(label),
+    'data-index="' + i + '" aria-pressed="' + (i === index) + '"')).join('')
+  try {
+    const blob = await assets.read(path)
+    if (serial !== imageSerial || !active) return
+    $('#image').src = imageURL = URL.createObjectURL(blob)
+    $('#image').hidden = false
+    text('#imageStatus', '')
+  } catch (err) {
+    if (serial === imageSerial) text('#imageStatus', err.message + '。请联网后重试。')
+  }
+}
+function showSettings() {
+  const prefs = engine.settings()
+  $('#options').elements.theme.value = prefs.theme
+  $('#quotas').innerHTML = MODULES.map(k => '<label>' + names[k] + '<input name="' + k +
+    '" type="number" inputmode="numeric" min="1" max="40" value="' + prefs.quotas[k] + '" required></label>').join('')
+  $('#prefs').showModal()
+}
+function download() {
+  const file = new Blob([JSON.stringify(engine.state, null, 2)], {type: 'application/json'})
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(file)
+  a.download = 'user_state.json'
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
+}
+async function restore() {
+  const file = $('#file').files[0]
+  $('#file').value = ''
+  if (!file) return
+  try {
+    if (busy) return alert('正在同步，请稍后导入。')
+    const state = unwrapState(JSON.parse(await file.text()), engine.owners)
+    if (busy) return alert('正在同步，请稍后导入。')
+    const count = Object.values(state.done).flat().length
+    if (!confirm('备份含 ' + count + ' 张已掌握、' + state.stars.length +
+      ' 张星标。将合并日期和同轮记录，保留较高轮次。确认导入？')) return
+    replica.restore(state)
+    $('#prefs').close()
+    reset()
+    record()
+    render()
+  } catch (e) { alert('导入未完成，请检查文件和存储空间。' + e.message) }
+}
+async function logout() {
+  const pending = busy || replica?.dirty || !saving || !active
+  if (!confirm((pending ? '未同步的改动会丢失，建议先导出。' : '') +
+    '退出将清除本机 Token、离线进度、题库和所有原图，保留 GitHub 记录。继续吗？')) return
+  lock('正在清除…')
+  $('#login .primary').disabled = true
+  try {
+    await forget()
+    location.reload()
+  } catch {
+    text('#notice', '未能完成清理，请清除此站点的浏览器数据。')
+    $('#login .primary').disabled = false
+    $('#forget').hidden = false
+  }
+}
+async function action(b) {
+  const {act, id, k, round, index, tab: next, zoom: factor} = b.dataset
+  if (next) return navigate(next, next === 'study' ? today() : day)
+  if (factor) {
+    zoom = Number(factor) ? Math.max(.5, Math.min(5, zoom * Number(factor))) : 1
+    $('#image').style.width = (100 * zoom) + '%'
+    return
+  }
+  switch (act) {
+    case 'today': return navigate('study', today())
+    case 'prev': case 'next': return navigate('study', shiftDay(day, act === 'prev' ? -1 : 1))
+    case 'sample': return navigate('sample')
+    case 'stats': return navigate('stats')
+    case 'filter': module = k; limit = page; break
+    case 'focus': focus = !focus; module = ''; limit = page; break
+    case 'more': limit += page; break
+    case 'reveal':
+      if (!engine.state.prefs.mask) return
+      if (revealed.has(id)) revealed.delete(id)
+      else revealed.add(id)
+      break
+    case 'mask':
+      engine.configure({mask: !engine.state.prefs.mask})
+      revealed.clear()
+      record()
+      break
+    case 'pair':
+      if (day !== today()) return
+      engine.setDayPair(day, PAIRS[(pairIndex(view.modules) + 1) % PAIRS.length])
+      reset()
+      record()
+      break
+    case 'star': case 'done':
+      if (tab === 'sample') return
+      if (act === 'done') engine.toggleItemDone(id, Number(round))
+      else engine.toggleItemStar(id)
+      record()
+      break
+    case 'round':
+      if (!confirm('开启' + names[k] + '下一轮？已发批次会归档，星标保留。')) return
+      engine.startNextRound(k)
+      record()
+      break
+    case 'image': {
+      const item = engine.items.get(id)
+      text('#caption', item.module + ' · P' + item.page)
+      images = [['原表切片', item.slice], ['整页原表', item.full],
+        ...(item.extra_views ?? []).map(v => [v.label, v.path])]
+      $('#viewer').showModal()
+      return showImage(0)
+    }
+    case 'view': return showImage(Number(index))
+    case 'close': return b.closest('dialog').close()
+    case 'export': return download()
+    case 'import': return $('#file').click()
+    case 'logout': return logout()
+    default: return
+  }
+  render()
+}
+function bind() {
+  for (const parent of ['.cover', '.hero']) $(parent).prepend($('#scene').content.cloneNode(true))
+  $('#login').onsubmit = e => {
+    e.preventDefault()
+    login({repo: $('#repo').value, branch: $('#branch').value, token: $('#pass').value}, true)
+  }
+  $('#forget').onclick = logout
+  $('#viewer').onclose = clearImage
+  $('#settings').onclick = showSettings
+  $('#sync').onclick = () => sync()
+  $('#picker').onchange = e => { if (e.target.validity.valid && e.target.value) navigate('study', e.target.value) }
+  $('#query').oninput = () => {
+    clearTimeout(queryTimer)
+    queryTimer = setTimeout(() => { if (active && tab === 'search') { reset(); render() } }, 160)
+  }
+  document.addEventListener('click', e => {
+    if (!active) return
+    const b = e.target.closest('button')
+    if (b) action(b).catch(err => alert(err.message))
+    else if (e.target.closest('.card')) action({dataset: {act: 'reveal', id: e.target.closest('.card').dataset.id}})
+  })
+  $('#options').onsubmit = e => {
+    e.preventDefault()
+    const fields = e.currentTarget.elements
+    engine.configure({theme: fields.theme.value, quotas: Object.fromEntries(MODULES.map(k => [k, Number(fields[k].value)]))})
+    $('#prefs').close()
+    record()
+    render()
+  }
+  $('#file').onchange = restore
+  addEventListener('pageshow', event => {
+    if (event.persisted) location.reload()
+  })
+  addEventListener('online', () => sync())
+  addEventListener('offline', () => { if (active) status('离线暂存', true) })
+  addEventListener('storage', event => {
+    if (event.key === LOGIN_KEY || event.key === null) {
+      lock('登录状态已更新')
+      location.reload()
+      return
+    }
+    if (!active) return
+    if (event.key === replica.key && event.newValue) {
+      replica.incorporate(event.newValue)
+      render()
+      if (replica.dirty) queue()
+      else status('已同步 · r' + replica.rev)
+    }
+  })
+  document.addEventListener('visibilitychange', () => {
+    if (!active) return
+    if (!document.hidden) dateCheck()
+    if (!document.hidden || replica.dirty) sync()
+  })
+  setInterval(() => { if (active && !document.hidden) { dateCheck(); sync() } }, 60000)
+}
+export async function start(message) {
+  bind()
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js', {scope: './'}).catch(() => {})
+  const saved = localStorage.getItem(LOGIN_KEY)
+  $('#forget').hidden = !saved
+  if (!saved) return lock(message || (localDemo ? '本机预演，请只使用演示 Token。' : ''))
+  await login(JSON.parse(saved))
+  if (message && active) warn(message)
+}
