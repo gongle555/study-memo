@@ -127,8 +127,8 @@ export class Replica {
   validate(s) {
     if (!Number.isSafeInteger(s.rev) || s.rev < 0 || typeof s.dirty !== 'boolean' ||
         !/^[\w.-]{1,64}$/.test(s.device)) throw Error('本地缓存格式错误')
-    validateState(s.state, this.engine.owners)
-    if (s.base !== null) validateState(s.base, this.engine.owners)
+    s.state = validateState(s.state, this.engine.owners)
+    if (s.base !== null) s.base = validateState(s.base, this.engine.owners)
   }
   save(dirty = true) {
     if (this.store.signal?.aborted || (this.store.signal && !this.storage.getItem(LOGIN_KEY))) return
@@ -165,11 +165,10 @@ export class Replica {
     if (this.store.signal?.aborted) return false
     if (!Number.isSafeInteger(reply.rev) || reply.rev < 0) throw Error('无效的同步版本')
     const server = validateState(reply.state, owners)
-    const synced = mergeStates(sent, server, reply.rev && reply.rev >= rev ? base : null, owners, {desktop: false})
     const current = this.engine.state
-    // While a request was in flight the learner could have tapped several more cards.
-    const merged = same(sent, current) ? synced :
-      mergeStates(current, synced, sent, owners, {desktop: false})
+    // The server already includes sent. Only replay taps made in flight.
+    const merged = same(sent, current) ? server :
+      mergeStates(current, server, sent, owners, {desktop: false})
     const pending = !same(merged, server)
     this.engine.replaceState(pending ? merged : server)
     this.rev = reply.rev

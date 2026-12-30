@@ -12,7 +12,7 @@ const pairTitle = pair => pair.map(k => names[k]).join(' + ')
 const btn = (act, title, attrs = '') => '<button data-act="' + act + '" ' + attrs + '>' + title + '</button>'
 const page = 32
 let replica, engine, view, tab = 'study', day = today(), lastToday = day
-let module = '', limit = page, focus = false, busy = false, debounce, queryTimer, saving = true
+let module = '', limit = page, reviewLimit = 8, focus = false, busy = false, debounce, queryTimer, saving = true
 let unlearnedOnly = false, newIds = new Set(), batchNotice = '', extraPair = PAIRS[0]
 let images = [], zoom = 1, active = false, connected = false
 let assets, session, imageURL, imageSerial = 0, cacheNotice = ''
@@ -129,6 +129,7 @@ async function sync(initial = false) {
 function reset() {
   module = ''
   limit = page
+  reviewLimit = 8
   focus = false
   unlearnedOnly = false
   newIds.clear()
@@ -192,13 +193,44 @@ function hero() {
   text('#count', view.done + ' / ' + view.count + ' 已掌握')
   $('#meter').hidden = ['empty', 'sample'].includes(type) || (type === 'search' && !view.count)
 }
+function checkin({streak, review_summary: plans, heatmap}, now) {
+  const metrics = [['当前连签', streak.current_streak, '天'], ['最长连签', streak.longest_streak, '天'],
+    ['累计打卡', streak.active_days, '天'], ['今日完成', streak.today_count, '张']]
+  const labels = [...'一二三四五六日'].map((day, i) => '<span>' + (i % 2 ? '' : '周' + day) + '</span>').join('')
+  const weeks = Array.from({length: 16}, (_, w) => {
+    const i = w * 7, month = heatmap[i].date.slice(5, 7)
+    const showMonth = w ? heatmap[i-7].date.slice(5, 7) !== month : heatmap[7].date.slice(5, 7) === month
+    const cells = heatmap.slice(i, i+7).map(({date, count, level}) => {
+      const title = date + ' · 完成 ' + count + ' 张'
+      return btn('heat', '', 'class="heat-cell" data-level="' + level + '" data-date="' + date +
+        '" title="' + title + '" aria-label="' + title + '"' + (date === now ? ' aria-current="date"' :
+          date > now ? ' data-time="future"' : ''))
+    }).join('')
+    return '<div class="heat-week"><span>' + (showMonth ? Number(month) + '月' : '') + '</span>' + cells + '</div>'
+  }).join('')
+  const legend = [0,1,2,3,4].map(i => '<i data-level="' + i + '"></i>').join('')
+  return '<article class="checkin"><div class="row"><h2>学习打卡</h2><strong>' +
+    (streak.today_count ? '今日已打卡' : '今日待打卡') + '</strong></div><div class="metrics">' +
+    metrics.map(([title, n, unit]) => '<div><strong>' + n + '<small> ' + unit + '</small></strong><small>' +
+      title + '</small></div>').join('') + '</div><div class="row heat-head"><b>近 16 周</b>' +
+    '<small class="legend">少' + legend + '多</small></div>' +
+    '<div class="heat-viewport"><div class="heatmap" aria-label="学习热力图">' +
+    '<div class="heat-week weekdays"><span></span>' + labels + '</div>' + weeks + '</div></div>' +
+    '<output id="heatTip" aria-live="polite">' + now + ' · 完成 ' + streak.today_count + ' 张</output>' +
+    '<p class="review-summary">间隔复习 · 到期 ' + plans.due + ' 张　/　计划中 ' + plans.scheduled + ' 张</p></article>'
+}
+function showHeatTip(cell) {
+  text('#heatTip', cell.title)
+  $('.heat-cell.selected')?.classList.remove('selected')
+  cell.classList.add('selected')
+}
 function stats() {
-  const s = engine.getProgressSummary()
+  const now = today(), s = engine.getProgressSummary(now)
   view = {...s, mode: 'stats', count: s.total}
   hero()
   $('#filters').innerHTML = ''
   $('#more').hidden = true
-  $('#list').innerHTML = MODULES.map(k => {
+  $('#list').innerHTML = checkin(s, now) + MODULES.map(k => {
     const group = s.groups[k]
     const full = group.done === group.total
     return '<article class="stat ' + k + '"><div class="row"><h2>' + names[k] +
@@ -207,15 +239,20 @@ function stats() {
       group.total + '</strong>' + (full ? btn('round', '开启下一轮', 'data-k="' + k + '"') :
       '<small>下一张 · ' + (group.cursor + 1) + '</small>') + '</div></article>'
   }).join('') + '<aside>完成一个模块后可开启下一轮。旧批次归档，星标会保留。</aside>'
+  showLatestWeek()
 }
-function filters(groups) {
+function showLatestWeek() {
+  const viewport = $('.heat-viewport')
+  if (viewport) viewport.scrollLeft = viewport.scrollWidth
+}
+function filters(groups, hasDue) {
   if (module && !view.modules.includes(module)) module = ''
   const count = view.modules.reduce((sum, k) => sum + groups[k].length, 0)
   const tabs = ['', ...view.modules].map(k => btn('filter',
     (names[k] || '全部') + ' <small>' + (k ? groups[k].length : count) + '</small>',
     'data-k="' + k + '" aria-pressed="' + (k === module) + '"')).join('')
   const mask = engine.state.prefs.mask
-  $('#filters').innerHTML = (view.modules.length ?
+  $('#filters').innerHTML = (view.modules.length || hasDue ?
     '<div class="tabs">' + tabs + '</div>' + btn('mask', icon(mask ? 'mask' : 'eye') +
       (mask ? '默写中' : '默写'), 'aria-pressed="' + mask + '"') : '')
   let actions = ''
@@ -236,6 +273,7 @@ function filters(groups) {
 }
 function card(c, number) {
   const word = c.kind === 'words', formula = c.kind === 'formulas', sample = tab === 'sample'
+  const review = c.review_stage !== undefined
   const label = word ? c.group.replace(/[【】]/g, '') + ' · ' + c.topic :
     formula ? '资料公式 · ' + c.module : '常识 · 第 ' + c.number + ' 题'
   const prompt = word ? c.emphasis : formula ? c.prompt : ''
@@ -249,16 +287,19 @@ function card(c, number) {
   const mark = (isStar, on, disabled, caption) => btn(isStar ? 'star' : 'done',
     icon(isStar ? 'star' : on ? 'tick' : 'ring'), attr + ' aria-label="' + caption + '" aria-pressed="' + on +
     '" data-round="' + c.round + '"' + (disabled ? ' disabled' : ''))
-  return '<article class="card ' + c.kind + (c.done ? ' mastered' : '') + '"' + attr + '>' +
-    '<div class="row"><small><em>' + String(number).padStart(2, '0') + '</em>' + esc(label) +
+  const badge = review ? '第 ' + c.review_days + ' 天复习' : String(number).padStart(2, '0')
+  const actions = review ? '<div class="review-actions">' + btn('forgot', '忘了', attr) +
+    btn('remember', '记住了', attr) + '</div>' : ''
+  return '<article class="card ' + c.kind + (review ? ' due-card' : c.done ? ' mastered' : '') + '"' + attr + '>' +
+    '<div class="row"><small><em>' + badge + '</em>' + esc(label) +
     ' · P' + esc(c.page) + (c.archived ? ' · 已归档' : '') + '</small><div class="marks">' +
     mark(true, c.star, sample, c.star ? '取消星标' : '添加星标') +
-    (view.mode === 'review' && c.done ? '<span class="learned">已学</span>' :
+    (review ? '' : view.mode === 'review' && c.done ? '<span class="learned">已学</span>' :
       mark(false, c.done, sample || c.archived, c.archived ? '已归档' : c.done ? '取消掌握' : '已掌握')) +
     '</div></div><h3>' + title + '</h3>' + (prompt && prompt !== '/' ? '<p class="prompt">' + esc(prompt) + '</p>' : '') +
     (hidden ? btn('reveal', icon('eye') + '点击揭晓' + (word ? '释意与辨析' : '答案'), attr) :
       '<div class="answers">' + answers + (formula ? btn('image', icon('book') + '查看原表切片' +
-      (c.extra_views ? ' / 手写图谱 · P6' : ''), attr) : '') + '</div>') + '</article>'
+      (c.extra_views ? ' / 手写图谱 · P6' : ''), attr) : '') + '</div>') + actions + '</article>'
 }
 function empty() {
   const search = $('#query').value.trim()
@@ -289,12 +330,19 @@ function render(advance = false) {
   }
   view = currentView(advance)
   hero()
-  const groups = unlearnedOnly ? Object.fromEntries(view.modules.map(k =>
-    [k, view.groups[k].filter(c => !c.done)])) : view.groups
-  filters(groups)
+  const due = day === today() ? view.due_reviews ?? [] : []
+  const dueIds = new Set(due.map(c => c.id))
+  const groups = Object.fromEntries(view.modules.map(k =>
+    [k, view.groups[k].filter(c => !dueIds.has(c.id) && (!unlearnedOnly || !c.done))]))
+  filters(groups, due.length > 0)
   const list = (module ? [module] : view.modules).flatMap(k => groups[k])
   if (newIds.size) list.sort((a, b) => Number(newIds.has(b.id)) - Number(newIds.has(a.id)))
-  $('#list').innerHTML = list.length ? list.slice(0, limit).map((c, i) => card(c, i+1)).join('') : empty()
+  const reviews = due.length ? '<h2 class="due-title">间隔复习 · 到期 ' + due.length + ' 张</h2>' +
+    due.slice(0, reviewLimit).map((c, i) => card(c, i+1)).join('') +
+    (due.length > reviewLimit ? btn('moreReviews', '更多复习 · 还有 ' + (due.length-reviewLimit) + ' 张') : '') +
+    (list.length ? '<h2 class="batch-title">' + (view.mode === 'review' ? '本周复习' : '今日学习') + '</h2>' : '') : ''
+  $('#list').innerHTML = reviews + (list.length ? list.slice(0, limit).map((c, i) => card(c, i+1)).join('') :
+    due.length ? '' : empty())
   $('#more').hidden = list.length <= limit
   text('#more', '再显示 ' + Math.min(page, list.length - limit) + ' 张 · 剩余 ' + (list.length - limit) + ' 张')
 }
@@ -431,6 +479,14 @@ async function action(b) {
     case 'prev': case 'next': return navigate('study', shiftDay(day, act === 'prev' ? -1 : 1))
     case 'sample': return navigate('sample')
     case 'stats': return navigate('stats')
+    case 'heat': return showHeatTip(b)
+    case 'moreReviews': reviewLimit += 8; break
+    case 'remember': case 'forgot':
+      if (day !== today()) return dateCheck()
+      engine.recordReview(id, act === 'remember', day)
+      revealed.delete(id)
+      record()
+      break
     case 'filter': module = k; limit = page; batchNotice = ''; break
     case 'unlearned':
       unlearnedOnly = !unlearnedOnly
@@ -513,6 +569,12 @@ async function action(b) {
   render()
 }
 function bind() {
+  addEventListener('resize', showLatestWeek)
+  for (const event of ['mouseover', 'focusin']) {
+    $('#list').addEventListener(event, e => {
+      if (e.target.matches('.heat-cell')) showHeatTip(e.target)
+    })
+  }
   for (const parent of ['.cover', '.hero']) $(parent).prepend($('#scene').content.cloneNode(true))
   $('#login').onsubmit = e => {
     e.preventDefault()
