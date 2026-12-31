@@ -1,9 +1,9 @@
 // Scope the static cache to this project. Authenticated REST responses never pass through this cache.
 const scope = self.registration.scope
 const prefix = 'memo-shell|' + scope + '|'
-const version = prefix + '884fdd9582247032'
+const version = prefix + '4c905c6fd6f52e1d'
 const shell = ['./', './style.css', './launch.js', './app.mjs', './client.mjs', './lib/study-core.mjs',
-  './lib/sync-merge.mjs', './lib/github-store.mjs', './lib/version.mjs', './lib/occlusions.mjs',
+  './lib/sync-merge.mjs', './lib/github-store.mjs', './lib/version.mjs', './lib/occlusions.mjs', './lib/holidays.mjs',
   './icon-192.png', './icon-512.png', './manifest.json']
 const paths = new Map(shell.map(file => [new URL(file, scope).pathname, file]))
 paths.set(new URL('./index.html', scope).pathname, './')

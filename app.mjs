@@ -219,6 +219,12 @@ function currentView(advance) {
   if (engine.state !== before) record()
   return result
 }
+function canEditBatch() {
+  return view.mode === 'study' && day === today() && !view.holiday
+}
+function reviewTitle() {
+  return view.holiday ? view.holiday + ' · 假日复习' : '本周复习'
+}
 function hero() {
   const current = day === today(), type = view.mode
   $('#calendar').hidden = tab !== 'study'
@@ -226,11 +232,14 @@ function hero() {
   $('#picker').value = day
   text('#day', (day.slice(0, 4) !== today().slice(0, 4) ? day.slice(0, 4) + '年' : '') +
     Number(day.slice(5, 7)) + '月' + Number(day.slice(-2)) + '日  周' + '一二三四五六日'[weekday(day)])
-  text('#title', micro ? '轻松看三张' : {study: current ? '今日学习' : '学习记录', empty: '学习日历', review: '本周复习', extra: '周末新卡',
+  text('#title', micro ? '轻松看三张' : {study: canEditBatch() ? '今日学习' : '学习记录', empty: '学习日历',
+    review: reviewTitle(), extra: view.holiday ? '假日新卡' : '周末新卡',
     search: '全库搜索', stars: '星标专刷', stats: '本轮进度', sample: '工作日样板', tomorrow: '提前刷明天'}[type])
   const hint = {empty: '仅查看日期 · 不派新题', stars: '集中复习标记过的卡片',
     search: '词语、常识与公式', stats: '已收藏 ' + view.stars + ' 张星标卡',
-    sample: '只读预览 · 不计入进度', review: view.start?.slice(5) + ' 至 ' + view.end?.slice(5) + ' · 已学只读，未学可补勾'}
+    sample: '只读预览 · 不计入进度', review: view.holiday ?
+      view.holiday + '不派新任务 · 自动保签不断 · 已学只读，想学可点「继续学新卡」' :
+      view.start?.slice(5) + ' 至 ' + view.end?.slice(5) + ' · 已学只读，未学可补勾'}
   if (type === 'tomorrow') {
     $('#sub').innerHTML = '不占今日新卡与到期配额，秒懂将直接进阶' +
       (view.items.length ? btn('today', icon('left') + '返回便签') : '')
@@ -239,7 +248,7 @@ function hero() {
   } else if (type === 'study' || type === 'extra') {
     const pair = pairTitle(view.modules)
     const tip = type === 'extra' ? '切换新卡模块组合' : '切换今日模块组合'
-    $('#sub').innerHTML = (current || type === 'extra' ? btn('pair', icon('refresh') + pair,
+    $('#sub').innerHTML = (canEditBatch() || type === 'extra' ? btn('pair', icon('refresh') + pair,
       'title="' + tip + '" aria-label="' + tip + '"') : pair) +
       '<span>' + icon('clock') + '约 ' + view.minutes + ' 分钟</span>'
   } else text('#sub', hint[type])
@@ -249,7 +258,7 @@ function hero() {
   text('#count', type === 'stats' ? done + ' / ' + count + ' 已掌握' : '已混过 ' + done + ' / ' + count)
   $('#meter').hidden = ['empty', 'sample'].includes(type) || (type === 'search' && !view.count)
 }
-function checkin({streak, review_summary: plans, heatmap, leaves}, now) {
+function checkin({streak, review_summary: plans, heatmap, leaves, holiday}, now) {
   const metrics = [['当前连签', streak.current_streak, '天'], ['最长连签', streak.longest_streak, '天'],
     ['累计打卡', streak.active_days, '天'], ['今日完成', streak.today_count, '张']]
   const labels = [...'一二三四五六日'].map((day, i) => '<span>' + (i % 2 ? '' : '周' + day) + '</span>').join('')
@@ -265,8 +274,10 @@ function checkin({streak, review_summary: plans, heatmap, leaves}, now) {
     return '<div class="heat-week"><span>' + (showMonth ? Number(month) + '月' : '') + '</span>' + cells + '</div>'
   }).join('')
   const legend = [0,1,2,3,4].map(i => '<i data-level="' + i + '"></i>').join('')
+  const status = streak.today_count ? '今日已打卡' : holiday ? holiday + ' · 自动保签' :
+    leaves.used_today ? '今天已保签' : '今日待打卡'
   return '<article class="checkin"><div class="row"><h2>学习打卡</h2><strong>' +
-    (streak.today_count ? '今日已打卡' : leaves.used_today ? '今天已保签' : '今日待打卡') + '</strong></div><div class="metrics">' +
+    esc(status) + '</strong></div><div class="metrics">' +
     metrics.map(([title, n, unit]) => '<div><strong>' + n + '<small> ' + unit + '</small></strong><small>' +
       title + '</small></div>').join('') + '</div><div class="row heat-head"><b>近 16 周</b>' +
     '<small class="legend">少' + legend + '多</small></div>' +
@@ -315,14 +326,15 @@ function filters(groups, hasDue) {
     '<div class="tabs">' + tabs + '</div>' + btn('mask', icon(mask ? 'mask' : 'eye') +
       (mask ? '默写中' : '默写'), 'aria-pressed="' + mask + '"') : '')
   let actions = ''
-  if (view.mode === 'study' && day === today()) {
+  if (canEditBatch()) {
     actions = btn('unlearned', icon(unlearnedOnly ? 'tick' : 'ring') + '只看未学', 'aria-pressed="' + unlearnedOnly + '"') +
       (module ? '<small>只追加' + names[module] + '</small>' : '') + btn('append', '再学一批', 'class="primary"')
   } else if (view.mode === 'review') {
     actions = (view.modules.length ? btn('focus', icon('star') + '仅看未掌握或星标', 'aria-pressed="' + focus + '"') : '') +
       btn('extra', '继续学新卡', 'class="primary"')
   } else if (view.mode === 'extra') {
-    actions = btn('review', icon('left') + '返回本周复习') + btn('nextExtra', '换一批新卡', 'class="primary"')
+    actions = btn('review', icon('left') + (view.holiday ? '返回假日复习' : '返回本周复习')) +
+      btn('nextExtra', '换一批新卡', 'class="primary"')
   }
   $('#studyActions').innerHTML = actions
   $('#studyActions').hidden = !actions
@@ -338,32 +350,6 @@ function ratings(c) {
   const attr = 'data-id="' + esc(c.id) + '" data-round="' + c.round + '"' + (masked(c) ? ' disabled' : '')
   return '<div class="review-actions">' + btn('forgot', '忘了', attr) +
     btn('familiar', '眼熟', attr) + btn('know', '秒懂', attr) + '</div>'
-}
-
-function noteLine(c, attr) {
-  const copy = c.user_note ? '<p><b>口诀</b><span>' + esc(c.user_note) + '</span></p>' : ''
-  return '<div class="memo">' + copy + btn('note', c.user_note ? '改口诀' : '写口诀',
-    attr + (tab === 'sample' ? ' disabled' : '')) + '</div>'
-}
-function countNote() {
-  const count = [...$('#noteInput').value].length
-  text('#noteCount', count + ' / 200' + (count > 200 ? ' 超出上限' : ''))
-  $('[data-act=saveNote]').disabled = count > 200
-}
-function openNote(id) {
-  if (tab === 'sample') return
-  $('#noteEditor').dataset.id = id
-  $('#noteInput').value = engine.state.notes[id] ?? ''
-  countNote()
-  $('#noteEditor').showModal()
-}
-function saveNote(clear) {
-  const editor = $('#noteEditor')
-  if (!editor.open || tab === 'sample') return
-  engine.setNote(editor.dataset.id, clear ? '' : $('#noteInput').value)
-  record()
-  editor.close()
-  render()
 }
 
 function card(c, number) {
@@ -399,7 +385,7 @@ function card(c, number) {
       mark(false, c.done, sample || c.archived, c.archived ? '已归档' : c.done ? '取消掌握' : '已掌握')) +
     '</div></div><h3>' + title + '</h3>' + (prompt && prompt !== '/' ? '<p class="prompt">' + esc(prompt) + '</p>' : '') +
     (hidden ? btn('reveal', icon('eye') + '点击揭晓' + (word ? '释义与辨析' : '答案'), attr) :
-      '<div class="answers">' + body + noteLine(c, attr) + '</div>') + actions + '</article>'
+      '<div class="answers">' + body + '</div>') + actions + '</article>'
 }
 function quickActions() {
   const current = tab === 'study' && day === today() && ['review', 'study'].includes(view.mode)
@@ -407,9 +393,11 @@ function quickActions() {
   if (current) {
     const leaves = engine.state.leaves
     const used = leaves.used_days.includes(day)
+    const tip = view.holiday ? '假日已自动保签，仅需顺延今日到期闪回时使用' : '保签，到期闪回顺延到明天'
+    const disabled = used || !leaves.balance || (view.holiday && !view.due_total)
     $('#quick').innerHTML = btn('micro', microMode ? '恢复完整' : '不想背？只看 3 张',
       'aria-pressed="' + microMode + '"') + btn('leave', used ? '已请假 · 保签' : '请假条 · ' + leaves.balance + ' 张',
-      'title="保签，到期闪回顺延到明天"' + (used || !leaves.balance ? ' disabled' : ''))
+      'title="' + tip + '"' + (disabled ? ' disabled' : ''))
   }
   $('#flash').hidden = !current || !view.due_total
   $('#flash').innerHTML = $('#flash').hidden ? '' :
@@ -520,7 +508,7 @@ function render(advance = false) {
   if (single) return singleCard([...due, ...list])
   const reviews = due.length ? due.slice(0, reviewLimit).map((c, i) => card(c, i+1)).join('') +
     (due.length > reviewLimit ? btn('moreReviews', '更多复习 · 还有 ' + (due.length-reviewLimit) + ' 张') : '') +
-    (list.length ? '<h2 class="batch-title">' + (view.mode === 'review' ? '本周复习' : '今日学习') + '</h2>' : '') : ''
+    (list.length ? '<h2 class="batch-title">' + (view.mode === 'review' ? esc(reviewTitle()) : '今日学习') + '</h2>' : '') : ''
   $('#list').innerHTML = reviews + (list.length ? list.slice(0, limit).map((c, i) => card(c, i+1)).join('') :
     due.length ? '' : empty())
   $('#more').hidden = list.length <= limit
@@ -739,9 +727,6 @@ async function action(b) {
     case 'sample': return navigate('sample')
     case 'stats': return navigate('stats')
     case 'tomorrow': return navigate('tomorrow', today())
-    case 'note': return openNote(id)
-    case 'saveNote': return saveNote(false)
-    case 'clearNote': return saveNote(true)
     case 'heat': return showHeatTip(b)
     case 'moreReviews': reviewLimit += 8; break
     case 'know': case 'familiar': case 'forgot': {
@@ -776,7 +761,7 @@ async function action(b) {
       render()
       return window.scrollTo(0, 0)
     case 'append': {
-      if (view.mode !== 'study' || day !== today()) return
+      if (!canEditBatch()) return
       const old = new Set(Object.values(view.groups).flat().map(c => c.id))
       const result = engine.appendMoreBatch(day, module || null)
       if (result.added) record()
@@ -809,7 +794,7 @@ async function action(b) {
     case 'pair': {
       const pair = PAIRS[(pairIndex(view.modules) + 1) % PAIRS.length]
       if (view.mode === 'extra') extraPair = pair
-      else if (view.mode === 'study' && day === today()) {
+      else if (canEditBatch()) {
         engine.setDayPair(day, pair)
         record()
       } else return
@@ -871,13 +856,6 @@ function bind() {
   }
   $('#forget').onclick = logout
   $('#viewer').onclose = clearImage
-  $('#noteInput').oninput = countNote
-  $('#noteEditor').onclose = e => {
-    if (!e.target.open) {
-      $('#noteInput').value = ''
-      delete e.target.dataset.id
-    }
-  }
   $('#settings').onclick = showSettings
   $('#sync').onclick = () => { dismissUndo(); sync() }
   $('#picker').onchange = e => { if (e.target.validity.valid && e.target.value) navigate('study', e.target.value) }

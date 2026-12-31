@@ -26,8 +26,8 @@ h1 { font-size: 26px; font-weight: 750; letter-spacing: .02em }
 h2 { font-size: 21px }
 h3 { font-size: 17px; line-height: 1.55 }
 small { font-size: 13px; color: var(--muted) }
-button, input, select, textarea { font: inherit; color: inherit; border: 0; min-height: 44px; border-radius: 12px }
-input, select, textarea { min-width: 0; background: var(--card); border: 1px solid var(--line); padding: 10px 12px }
+button, input, select { font: inherit; color: inherit; border: 0; min-height: 44px; border-radius: 12px }
+input, select { min-width: 0; background: var(--card); border: 1px solid var(--line); padding: 10px 12px }
 button { display: inline-flex; gap: 6px; justify-content: center; align-items: center; padding: 0 12px;
   font-size: 14px; font-weight: 550; background: var(--faint); cursor: pointer; touch-action: manipulation }
 button:active:not(:disabled) { transform: scale(.97); background: var(--line) }
@@ -137,14 +137,6 @@ article { --tone: var(--accent); --tint: var(--soft); background: var(--card); p
 .answers b { color: var(--tone); font-size: 13px; flex: none; margin-top: 3px }
 .answers button { color: var(--accent) }
 .formulas .answers > p:first-child { color: var(--red); font-weight: 600 }
-.memo { display: flex; align-items: flex-start; gap: 8px; justify-content: flex-end }
-.memo:has(p) { padding: 5px 4px 5px 12px; background: var(--soft); border-radius: 12px }
-.answers .memo p { flex: 1; min-width: 0; padding: 6px 0; font-size: 15px; color: var(--ink) }
-.memo b { color: var(--accent) }
-.memo button { flex: none; font-size: 13px; padding: 0 9px; background: transparent }
-#noteInput { display: block; width: 100%; margin: 12px 0; resize: vertical; line-height: 1.6; font-size: 16px }
-#noteCount { margin-right: auto; font-variant-numeric: tabular-nums }
-#noteEditor .row { gap: 8px }
 .due-title, .batch-title, [data-act=moreReviews] { grid-column: 1/-1; color: var(--accent); font-size: 17px }
 .batch-title { margin-top: 8px; color: var(--ink) }
 .due-card { border-color: var(--mid) }

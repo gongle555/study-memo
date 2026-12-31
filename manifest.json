@@ -2,7 +2,7 @@
   "id": "./",
   "name": "不爱背书",
   "short_name": "不爱背书",
-  "description": "每天两组学习卡，周末温习与星标专刷。",
+  "description": "工作日两组学习卡，周末和法定节假日可复习或自选新卡。",
   "lang": "zh-CN",
   "start_url": "./",
   "scope": "./",
