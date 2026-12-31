@@ -7,8 +7,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#f7f5ee">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-title" content="学习便签">
-  <title>每日学习便签</title>
+  <meta name="apple-mobile-web-app-title" content="不爱背书">
+  <title>不爱背书</title>
   <script src="./launch.js"></script>
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
@@ -51,7 +51,7 @@
 </template>
 <section id="lock">
   <div class="unlock">
-    <div class="cover"><img width="54" height="54" src="./icon-192.png" alt=""><h1>每日学习便签</h1></div>
+    <div class="cover"><img width="54" height="54" src="./icon-192.png" alt=""><h1>不爱背书</h1></div>
     <form id="login">
       <label for="repo">GitHub 私有仓库</label>
       <input id="repo" placeholder="owner/repo" autocomplete="off" autocapitalize="none" spellcheck="false" required>
@@ -60,7 +60,7 @@
       <label for="pass">Fine-grained Token</label>
       <input id="pass" type="password" autocomplete="off" placeholder="仅授权此仓库 Contents 读写" required>
       <button class="primary">解锁便签</button>
-      <small>也可在电脑端点云朵，扫码直达。<br>Token 保存在本浏览器，仅限本人使用。</small>
+      <small>也可在电脑端点底栏圆点，扫码直达。<br>Token 保存在本浏览器，仅限本人使用。</small>
       <button type="button" id="forget" class="danger" hidden>退出并清除此设备数据</button>
       <p id="notice" role="alert">正在检查登录状态…</p>
     </form>
@@ -69,7 +69,8 @@
 <div id="app" hidden>
   <header>
     <img width="30" height="30" src="./icon-192.png" alt="">
-    <strong>每日学习便签</strong>
+    <strong>不爱背书</strong>
+    <button id="single" data-act="single" aria-pressed="false">单卡聚焦</button>
     <button id="sync" title="立即同步" aria-label="立即同步"><svg><use href="#cloud"/></svg><span id="status" role="status"></span></button>
     <button id="settings" aria-label="设置与备份"><svg><use href="#sliders"/></svg></button>
   </header>
@@ -89,10 +90,15 @@
       </div>
     </section>
     <input type="search" id="query" autocomplete="off" placeholder="搜索词语、题干、答案或公式" aria-label="全库搜索" hidden>
+    <div id="quick" hidden></div>
     <div id="filters"></div>
     <div id="studyActions" hidden></div>
     <p id="batchNotice" role="status" hidden></p>
+    <div id="flash" hidden></div>
+    <div id="steps" hidden></div>
     <section id="list"></section>
+    <div id="thumb" hidden></div>
+    <div id="undoBar" hidden><span role="status"></span><button data-act="undo">撤回</button></div>
     <button id="more" data-act="more" class="wide" hidden></button>
   </main>
   <nav aria-label="学习导航">
@@ -102,6 +108,14 @@
     <button data-tab="stats"><svg><use href="#chart"/></svg>进度</button>
   </nav>
 </div>
+<dialog id="noteEditor" aria-labelledby="noteTitle">
+  <div class="row"><h2 id="noteTitle">个人口诀 / 备注</h2>
+    <button data-act="close" aria-label="取消编辑"><svg><use href="#close"/></svg></button></div>
+  <textarea id="noteInput" aria-label="个人口诀 / 备注" aria-describedby="noteCount" rows="4"
+    placeholder="写一句自己的记忆口诀（最多 200 字）…" autofocus></textarea>
+  <div class="row"><small id="noteCount"></small><button data-act="clearNote" class="danger">清空</button>
+    <button data-act="saveNote" class="primary">保存</button></div>
+</dialog>
 <dialog id="prefs">
   <form id="options">
     <div class="row"><h2>设置与备份</h2><button type="button" data-act="close" aria-label="关闭"><svg><use href="#close"/></svg></button></div>
@@ -109,6 +123,11 @@
     <h3>每次学习数量</h3>
     <div id="quotas"></div>
     <small>每项 1～40 张。新配额会立即更新今天的待学数量（已掌握卡片与历史日期保留）</small>
+    <h3>间隔复习</h3>
+    <label>忘了自动点亮星标<input type="checkbox" name="auto_star_on_forgot"></label>
+    <label>1000词纳入间隔复习<input type="checkbox" name="review_words"></label>
+    <label>每日到期闪回上限<input type="number" name="daily_review_cap" inputmode="numeric"
+      required min="1" max="50" step="1"></label>
     <button class="primary wide">保存设置</button>
   </form>
   <h3>GitHub 私有同步</h3>
@@ -121,12 +140,21 @@
     <input id="file" type="file" accept=".json,application/json" hidden></div>
   <small>导入前会校验存档。保留各模块较高轮次，合并同轮掌握和星标。</small>
   <button data-act="logout" class="wide danger">退出登录</button>
+  <h3>关于 / 版本</h3>
+  <small id="versions"></small>
 </dialog>
 <dialog id="viewer">
   <div class="row"><strong id="caption"></strong><button data-act="close" aria-label="关闭原图"><svg><use href="#close"/></svg></button></div>
   <div id="views"></div>
-  <div id="paper"><aside id="imageStatus"></aside><img id="image" alt="公式原图"></div>
-  <div class="zoom"><button data-zoom=".8">缩小</button><button data-zoom="0">适宽</button><button data-zoom="1.25">放大</button></div>
+  <div id="paper">
+    <aside id="imageStatus" role="status"></aside>
+    <div id="surface"><img id="image" alt="公式原图"><div id="blocks"></div></div>
+    <div id="comparison" hidden></div>
+  </div>
+  <div class="zoom">
+    <button data-act="uncover">全开</button><button data-act="cover">全遮</button>
+    <button data-zoom=".8">缩小</button><button data-zoom="0">适宽</button><button data-zoom="1.25">放大</button>
+  </div>
 </dialog>
 </body>
 </html>

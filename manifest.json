@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "每日学习便签",
-  "short_name": "学习便签",
+  "name": "不爱背书",
+  "short_name": "不爱背书",
   "description": "每天两组学习卡，周末温习与星标专刷。",
   "lang": "zh-CN",
   "start_url": "./",

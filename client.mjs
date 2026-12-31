@@ -1,4 +1,5 @@
 import {StudyEngine, validateState} from './lib/study-core.mjs'
+import {occlusionsFor} from './lib/occlusions.mjs'
 import {mergeStates} from './lib/sync-merge.mjs'
 import {BANK, isFormulaImage, same, unwrapState} from './lib/github-store.mjs'
 
@@ -9,6 +10,49 @@ export const CACHE_KEY = prefix + 'state|'
 const assets = prefix + 'assets|'
 export const target = c => encodeURIComponent(JSON.stringify([c.repo.toLowerCase(), c.branch]))
 const assetKey = path => new URL('./_offline/' + path, location.href).href
+
+export function formulaViews(card) {
+  const boxes = occlusionsFor(card)
+  return [
+    {title: boxes.length ? '原图挖空自测' : '原表切片', path: card.slice, boxes},
+    {title: '整页原表', path: card.full},
+    ...(card.extra_views ?? []).map(v => ({title: v.label, path: v.path})),
+    {title: '纯文字对照', text: [card.point, card.answer, card.note].filter(v => v && v !== '/').join('\n\n')}
+  ]
+}
+
+// Session progress is transient. A rerender or a sync must not reset the current card.
+export class FocusDeck {
+  constructor() {
+    this.seen = new Set()
+    this.current = null
+    this.queue = []
+  }
+  show(cards) {
+    this.queue = cards.filter(c => !this.seen.has(c.id))
+    this.current = this.queue.find(c => c.id === this.current?.id) ?? this.queue[0]
+    return this.current
+  }
+  skip() {
+    this.move(1)
+  }
+  prev() {
+    this.move(-1)
+  }
+  move(delta) {
+    const n = this.queue.length
+    if (n) this.current = this.queue[(this.queue.indexOf(this.current) + delta + n) % n]
+  }
+  restore(card) {
+    this.seen.delete(card.id)
+    this.current = card
+  }
+  finish(id) {
+    if (this.current?.id !== id) return
+    this.seen.add(id)
+    this.skip()
+  }
+}
 
 export function formulaPaths(cards) {
   return [...new Set(cards.flatMap(c => [c.slice, c.full, ...(c.extra_views ?? []).map(v => v.path)])

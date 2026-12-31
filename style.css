@@ -26,8 +26,8 @@ h1 { font-size: 26px; font-weight: 750; letter-spacing: .02em }
 h2 { font-size: 21px }
 h3 { font-size: 17px; line-height: 1.55 }
 small { font-size: 13px; color: var(--muted) }
-button, input, select { font: inherit; color: inherit; border: 0; min-height: 44px; border-radius: 12px }
-input, select { min-width: 0; background: var(--card); border: 1px solid var(--line); padding: 10px 12px }
+button, input, select, textarea { font: inherit; color: inherit; border: 0; min-height: 44px; border-radius: 12px }
+input, select, textarea { min-width: 0; background: var(--card); border: 1px solid var(--line); padding: 10px 12px }
 button { display: inline-flex; gap: 6px; justify-content: center; align-items: center; padding: 0 12px;
   font-size: 14px; font-weight: 550; background: var(--faint); cursor: pointer; touch-action: manipulation }
 button:active:not(:disabled) { transform: scale(.97); background: var(--line) }
@@ -136,14 +136,24 @@ article { --tone: var(--accent); --tint: var(--soft); background: var(--card); p
 .answers p { display: flex; gap: 10px; line-height: 1.75; font-size: 16px; white-space: pre-line }
 .answers b { color: var(--tone); font-size: 13px; flex: none; margin-top: 3px }
 .answers button { color: var(--accent) }
-.formulas .answers p:first-child { color: var(--red); font-weight: 600 }
+.formulas .answers > p:first-child { color: var(--red); font-weight: 600 }
+.memo { display: flex; align-items: flex-start; gap: 8px; justify-content: flex-end }
+.memo:has(p) { padding: 5px 4px 5px 12px; background: var(--soft); border-radius: 12px }
+.answers .memo p { flex: 1; min-width: 0; padding: 6px 0; font-size: 15px; color: var(--ink) }
+.memo b { color: var(--accent) }
+.memo button { flex: none; font-size: 13px; padding: 0 9px; background: transparent }
+#noteInput { display: block; width: 100%; margin: 12px 0; resize: vertical; line-height: 1.6; font-size: 16px }
+#noteCount { margin-right: auto; font-variant-numeric: tabular-nums }
+#noteEditor .row { gap: 8px }
 .due-title, .batch-title, [data-act=moreReviews] { grid-column: 1/-1; color: var(--accent); font-size: 17px }
 .batch-title { margin-top: 8px; color: var(--ink) }
 .due-card { border-color: var(--mid) }
 .due-card em, [data-act=moreReviews] { background: var(--soft); color: var(--accent) }
-.review-actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; margin-top: 12px }
+.review-actions { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; margin-top: 12px }
+.review-actions button { font-size: 16px; font-weight: 650 }
 [data-act=forgot] { color: var(--red) }
-[data-act=remember] { background: var(--accent); color: var(--bg); font-size: 15px }
+[data-act=familiar] { background: var(--amberbg); color: var(--amber) }
+[data-act=know] { background: var(--accent); color: var(--bg) }
 .checkin { grid-column: 1/-1; min-width: 0; padding: clamp(12px, 3vw, 24px); font-variant-numeric: tabular-nums }
 .checkin .row strong, .review-summary { background: var(--soft); color: var(--accent);
   padding: 5px 10px; font-size: 13px; border-radius: 10px }
@@ -173,9 +183,12 @@ article { --tone: var(--accent); --tint: var(--soft); background: var(--card); p
 .heat-cell.selected, .heat-cell:focus-visible { outline: 2px solid var(--ink); outline-offset: 1px }
 #heatTip { display: block; text-align: center; color: var(--muted); font-size: 13px; margin: 9px 0 13px }
 .review-summary { font-size: 14px; text-align: center; font-weight: 600; padding: 10px 4px }
+.review-plan button { margin: 8px 0 0; background: var(--soft); color: var(--accent); font-size: 14px }
+.early .empty { grid-column: 1/-1; text-align: center }
+.early .empty button { margin-top: 12px }
 @media (min-width: 880px) {
   .checkin { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(490px, 2fr); column-gap: 32px }
-  .checkin > .row:first-child, .metrics, .review-summary { grid-column: 1 }
+  .checkin > .row:first-child, .metrics, .review-plan { grid-column: 1 }
   .metrics { grid-template-columns: repeat(2, 1fr); row-gap: 18px; align-self: center; padding: 0; border: 0 }
   .metrics > div:nth-child(3) { border: 0 }
   .heat-head, .heat-viewport, #heatTip { grid-column: 2 }
@@ -213,11 +226,92 @@ dialog button:not(.primary) { background: var(--card) }
   padding: max(8px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right))
     max(10px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left)) }
 #paper { overflow: auto; background: var(--faint); overscroll-behavior: contain }
-#image { display: block; margin: auto }
+#surface { position: relative; margin: auto }
+#image { display: block; width: 100%; height: auto }
+#blocks { position: absolute; inset: 0; pointer-events: none }
+#blocks button { position: absolute; padding: 0; min-height: 0; min-width: 0; border-radius: 2px;
+  background: rgb(204 232 218 / 97%); box-shadow: inset 0 0 0 1px #719f89; pointer-events: auto }
+#blocks button[aria-pressed=true] { background: transparent; box-shadow: inset 0 0 0 1px #62907d77 }
+#comparison { padding: 28px 16px; white-space: pre-wrap; font-size: 19px; line-height: 1.9; overflow-wrap: anywhere }
+.formula-tools { display: flex; align-items: center; justify-content: center; gap: 6px; flex-wrap: wrap }
+.formula-tools button { padding: 0 9px; font-size: 13px }
 #views, .zoom { justify-content: center; gap: 6px; flex-wrap: wrap }
 #views button { padding: 0 9px; font-size: 13px }
 #views [aria-pressed=true] { background: var(--soft) }
-.zoom button { min-width: 82px }
+.zoom button { min-width: 48px; padding: 0 7px; width: min(17%, 92px) }
+.zoom [data-act] { background: var(--soft); color: var(--accent) }
+#prefs input[type=checkbox] { min-height: 22px; width: 22px; height: 22px; accent-color: var(--accent) }
+#prefs input[name=daily_review_cap] { width: 82px }
+#versions { color: var(--accent); line-height: 2 }
+#single { color: var(--accent); background: var(--soft); font-size: 13px; padding: 0 10px; min-height: 36px;
+  border-radius: 18px; white-space: nowrap }
+#quick { display: flex; gap: 7px; margin: 12px 0 4px }
+#quick button { flex: 1; padding: 0 5px; font-size: 13px; background: var(--card); border: 1px solid var(--line) }
+#quick [data-act=micro] { color: var(--accent); flex: 1.25 }
+#quick [data-act=micro][aria-pressed=true] { background: var(--soft); border-color: var(--mid) }
+#quick [data-act=leave] { color: var(--amber) }
+#flash { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--soft); color: var(--accent) }
+#flash h2 { display: inline; font-size: 15px }
+#flash strong { font-weight: 500; margin-left: 12px; font-size: 13px }
+#flash p { font-size: 13px; margin-top: 3px }
+#app.single { max-width: 676px; padding-bottom: calc(168px + env(safe-area-inset-bottom)) }
+.single:not(.early) .hero, .single #studyActions { display: none }
+.single.early .hero-content { padding: 10px 16px }
+.single.early h1 { font-size: 20px }
+.single.early #sub { font-size: 13px; gap: 0 10px }
+.single.early #meter { display: none }
+.single #quick { margin-top: 0 }
+#steps { display: flex; justify-content: space-between; align-items: center; min-height: 48px;
+  font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted) }
+#steps button { background: transparent; color: var(--accent); padding: 0 2px 0 7px; gap: 1px; font-size: 13px }
+#steps [data-act=pendingOnly] { min-height: 38px; padding: 0 8px; background: var(--card); border: 1px solid var(--line) }
+#steps [aria-pressed=true] { background: var(--soft); border-color: var(--mid) }
+#steps svg { width: 16px }
+.dots { display: flex; gap: 4px }
+.dots i { height: 7px; width: 7px; border-radius: 5px; background: var(--track) }
+.dots .passed { background: var(--near) }
+.dots .current { background: var(--accent); width: 18px }
+.single #list { grid-template-columns: minmax(0,1fr) }
+.single .card { padding: 12px clamp(16px, 5vw, 35px) 24px; border-radius: 24px; touch-action: pan-y pinch-zoom;
+  min-height: clamp(285px, 47dvh, 550px); display: flex; flex-direction: column; justify-content: center;
+  box-shadow: 0 12px 30px #162a1f08 }
+.single .card .row { margin-bottom: auto }
+.single .card h3 { text-align: center; font-size: clamp(21px,5vw,30px); line-height: 1.65; margin: 26px 0 4px }
+.single .words h3 { font-size: clamp(29px,8vw,44px) }
+.single .prompt { text-align: center; margin-bottom: 18px }
+.single .card button[data-act=reveal] { min-height: 58px; margin-top: auto; color: var(--accent) }
+.single .answers { margin: 22px 0 auto }
+.single .answers p { font-size: 18px }
+#thumb { position: fixed; left: 50%; transform: translateX(-50%); z-index: 2;
+  bottom: calc(69px + env(safe-area-inset-bottom)); width: min(100%, 676px); padding: 9px var(--edge);
+  background: linear-gradient(transparent, var(--bg) 12%) }
+#thumb .review-actions { margin: 0 }
+#thumb button { min-height: 56px; border-radius: 16px; font-size: 18px }
+#thumb [data-act=forgot] { background: var(--card); border: 1px solid var(--line) }
+#undoBar { position: fixed; bottom: calc(150px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%);
+  z-index: 3; display: flex; align-items: center; white-space: nowrap; gap: 12px; padding: 2px 5px 2px 16px;
+  background: var(--ink); color: var(--bg); border-radius: 24px; font-size: 14px; box-shadow: 0 4px 14px #13251e24 }
+#undoBar button { color: var(--bg); background: transparent; font-weight: 700; text-decoration: underline; text-underline-offset: 4px }
+@media (max-width: 410px) {
+  #steps:has([data-act=pendingOnly]) .dots { gap: 2px }
+  #steps:has([data-act=pendingOnly]) .dots i { width: 5px; height: 5px }
+  #steps:has([data-act=pendingOnly]) .dots .current { width: 11px }
+}
+@media (max-width: 360px) {
+  #steps:has([data-act=pendingOnly]) .dots { display: none }
+}
+@media (min-width: 720px) {
+  #undoBar { bottom: calc(171px + max(14px, env(safe-area-inset-bottom))) }
+  #thumb { bottom: calc(89px + max(14px, env(safe-area-inset-bottom))) }
+  #app.single { padding-bottom: calc(194px + env(safe-area-inset-bottom)) }
+}
+@media (max-width: 354px) {
+  header img { display: none }
+  #single { padding: 0 6px; font-size: 12px }
+  #flash { padding: 9px }
+  .dots { gap: 3px }
+  .dots i { height: 6px; width: 6px }
+}
 @media (min-width: 720px) {
   #list { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px }
   header { height: 78px; font-size: 20px }
